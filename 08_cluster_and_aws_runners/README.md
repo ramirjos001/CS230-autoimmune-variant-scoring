@@ -34,6 +34,9 @@ Shell launchers and job lists, copied unchanged. Each line of a `jobs*.txt` file
 - `final_cbp/jobs_zs.txt`, `jobs_ens.txt`, `jobs_lc.txt`: ChromBPNet zero-shot, 50/50 average and low-capacity evaluation jobs (source `results/final_cbp/`).
 - `final_cbp/run_zs.sh` → `run_ens.sh` → `run_lc.sh`: run those job lists in order; each waits for the previous one's `DONE` stamp.
 
+## Packaging
+- `make_handout.py` (from `code/`): builds the `CS230_cluster_handout/` folder used to continue the project on the cluster and AWS; it asserts that the lockbox labels are left out.
+
 ## Not here
 - `run_v2_transfer.sh`, `run_big_cnn.sh` and the two SLURM `.sbatch` files are in `99_exploratory_and_superseded/` (superseded, not run, or not known to have run).
 - `results/zs_borzoi/aws_scripts/run_bz.sh` and `jobs_bz.txt` are byte-identical to the copies in `aws/`, so they were not copied twice.

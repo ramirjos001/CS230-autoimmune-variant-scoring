@@ -1,7 +1,7 @@
 # 09_lockbox_package: the lockbox scoring and evaluation code as Tivadar shared it (Dec 1)
 
 These are the scripts from the lockbox package that Tivadar sent to run the final held-out evaluation,
-kept unchanged for the record (the scorer also reads the search architectures, which are in `99_exploratory_and_superseded/configs_item7b_not_run/`):
+kept unchanged for the record (the scorer also reads the search architectures, `03_model_training/configs/configs.json` and `99_exploratory_and_superseded/configs_item7b_not_run/configs_big.json`):
 
 | File | What |
 |---|---|
