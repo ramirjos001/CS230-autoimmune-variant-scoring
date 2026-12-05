@@ -278,10 +278,14 @@ def cv_ref(exp, lib, k, seeds=(0, 1, 2)):
     """Out-of-fold CV predictions of fold model k (mean over seeds), own library."""
     fs = [pd.read_csv(f"results/cnn/{exp}_cv{k}_seed{s}_{lib}.tsv", sep="\t").set_index("variant")
           for s in seeds]
-    # 2026-12-04 fix: align seeds by variant ID instead of by row position (same result when the
-    # files share a row order, as the historical ones do; see README).
+    # 2026-12-04 fix: align every seed to seed 0's row order by variant ID (bit-identical when the
+    # files are already aligned), instead of averaging by row position.
     idx = fs[0].index
-    assert all(f.index.is_unique and set(f.index) == set(idx) for f in fs), f"{exp} cv{k}: seeds cover different variants"
+    for s, f in zip(seeds, fs):
+        if not f.index.is_unique:
+            raise ValueError(f"{exp} fold {k} seed {s}: duplicated variant IDs")
+        if set(f.index) != set(idx):
+            raise ValueError(f"{exp} fold {k} seed {s}: variant set differs from seed {seeds[0]}")
     fs = [f.loc[idx] for f in fs]
     return pd.DataFrame({"score": np.mean([f.score for f in fs], 0), "delta": np.mean([f.delta for f in fs], 0)},
                         index=idx)
