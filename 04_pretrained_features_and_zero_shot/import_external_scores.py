@@ -47,12 +47,18 @@ def load_truth():
                     usecols=["study", "variant", "active", "skew"])
     f = pd.read_csv(FOLDS, sep="\t")[["study", "variant", "fold"]]
     t = v.merge(f, on=["study", "variant"], validate="one_to_one")
-    t = t[t.fold >= 0]   # 2026-12-04 fix: full tables from the preprocessing scripts also hold fold -1
+    # 2026-12-04 fix: the full tables from the preprocessing scripts also hold fold -1 rows (with
+    # labels). Keep only CV rows here; fold -1 is appended below, label-free.
+    full_lb = t.loc[t.fold < 0, ["study", "variant", "fold"]]
+    t = t[t.fold >= 0]
     # Fix 2026-12-01: the CV files above hold no lockbox rows, so lockbox predictions came out
     # empty. Add the lockbox variants (fold -1) from the label-free scoring table; their
     # active/skew stay NaN (no lockbox labels exist in this tree, and none are needed here).
-    sc = pd.read_csv(SCORING, sep="\t", usecols=["study", "variant", "fold"])
-    lb = sc[sc.fold < 0]
+    if os.path.exists(SCORING):          # cluster bundle (01_data/make_cluster_bundle.py)
+        sc = pd.read_csv(SCORING, sep="\t", usecols=["study", "variant", "fold"])
+        lb = sc[sc.fold < 0]
+    else:                                 # full tables only: fold -1 rows in variants.tsv order
+        lb = full_lb
     assert not set(zip(lb.study, lb.variant)) & set(zip(t.study, t.variant)), "lockbox in CV pool"
     return pd.concat([t, lb.assign(active=np.nan, skew=np.nan)], ignore_index=True)
 
