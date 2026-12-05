@@ -47,6 +47,7 @@ def load_truth():
                     usecols=["study", "variant", "active", "skew"])
     f = pd.read_csv(FOLDS, sep="\t")[["study", "variant", "fold"]]
     t = v.merge(f, on=["study", "variant"], validate="one_to_one")
+    t = t[t.fold >= 0]   # 2026-12-04 fix: full tables from the preprocessing scripts also hold fold -1
     # Fix 2026-12-01: the CV files above hold no lockbox rows, so lockbox predictions came out
     # empty. Add the lockbox variants (fold -1) from the label-free scoring table; their
     # active/skew stay NaN (no lockbox labels exist in this tree, and none are needed here).

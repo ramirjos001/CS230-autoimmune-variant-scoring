@@ -9,7 +9,7 @@ Each variant has two alleles (ref and alt). Each allele is a short DNA sequence 
 ## How the files are organised (read this before running anything)
 
 - The scripts are **grouped by pipeline stage so they are easier to read**. In the project they all sat in one flat `code/` directory, and they import each other by name (for example `from metrics import allelic_metrics` or `from cnn import PairedCNN`). So **they will not run from these subfolders as they are.**
-- Every file is a byte-for-byte copy of the original (`cp -p`), except that the four laptop runners in `08_cluster_and_aws_runners/final_tables/` now `cd` to `$PROJECT_ROOT` instead of a personal laptop path. No `sys.path` changes were added.
+- Every file is a byte-for-byte copy of the original (`cp -p`), except that the four laptop runners in `08_cluster_and_aws_runners/final_tables/` now `cd` to `$PROJECT_ROOT` instead of a personal laptop path, and the three fixes listed under "Fixes after review". No `sys.path` changes were added.
 - To run them, put them back into one flat folder. Set `SRC` to your clone of this repository and run
   this from a project root that has (or will get) `data/` and `results/`:
   ```bash
@@ -43,16 +43,19 @@ checkpoints):
 - `nominations/calibration.tsv`, `calibration_strong_rule.tsv` (numerators and denominators of the
   hit rates: T 29/122, B 76/230) and `strong_nominations_annotated.tsv` (the 51 candidates).
 
-## Known issues (found in review, Dec 4; not yet fixed, so the reported results are unchanged)
+## Fixes after review (Dec 4)
 
-- `eval_cv.py` defines completeness against the folds it finds: with predictions for only four of five
-  folds it still prints a summary. Before trusting a new summary, check that folds 0–4, all intended
-  seeds and the expected variants of each fold (from `cv_folds.tsv`) are present.
-- `nominate_gwas.py` (`cv_ref`) averages seeds positionally and assumes identical row order in every
-  seed's file. Reindex each seed by variant ID and assert equal sets before reusing it.
-- `import_external_scores.py` (`load_truth`) expects the cluster bundle's CV-only layout; with the full
-  tables from the preprocessing scripts it trips the "lockbox in CV pool" assertion. Filter `fold >= 0`
-  before joining labels.
+Three failure modes found in review are fixed in this repository. None changes a reported result:
+- `05_evaluation/eval_cv.py` now refuses to summarise an incomplete run (`check_complete`): folds 0–4
+  must all be present, every seed must have every fold, no variant may repeat within a fold file, and
+  each fold's variants must equal that fold in `cv_folds.tsv`. All 101 experiments in our
+  `results/cnn/`, including every row in the report, pass this check.
+- `06_gwas_nominations/nominate_gwas.py` (`cv_ref`) now aligns the seeds by variant ID instead of by row
+  position, and asserts that they cover the same variants. The historical files share one row order
+  in all 60 fold-by-model sets used for nominations, so the 51 nominations are unchanged.
+- `04_pretrained_features_and_zero_shot/import_external_scores.py` (`load_truth`) now keeps CV rows
+  (`fold >= 0`) before appending the label-free test rows, so it also works with the full tables
+  produced by the preprocessing scripts, not only with the cluster bundle.
 
 ## Folder map
 

@@ -73,6 +73,30 @@ def boot(d, seeds, seed=0):
     return out
 
 
+def check_complete(pred, folds_path="data/processed/cv_folds.tsv"):
+    """Fail loudly on incomplete CV runs (added 2026-12-04 after review; complete runs are unaffected).
+    For every (exp, study): folds 0-4 all present, every seed has every fold, no duplicate variant
+    within a (fold, seed) file, and each fold's variants equal that fold's variants in cv_folds.tsv."""
+    cvf = pd.read_csv(folds_path, sep="\t")
+    want = {(st, k): set(g.variant) for (st, k), g in cvf[cvf.fold >= 0].groupby(["study", "fold"])}
+    bad = []
+    for (exp, study), d in pred.groupby(["exp", "study"]):
+        if set(d.fold) != set(range(5)):
+            bad.append(f"{exp} {study}: folds {sorted(d.fold.unique())}, expected 0-4")
+            continue
+        for s, ds in d.groupby("seed"):
+            if set(ds.fold) != set(range(5)):
+                bad.append(f"{exp} {study} seed {s}: folds {sorted(ds.fold.unique())}")
+            for k, g in ds.groupby("fold"):
+                if g.variant.duplicated().any():
+                    bad.append(f"{exp} {study} seed {s} fold {k}: duplicate variants")
+                if set(g.variant) != want[(study, k)]:
+                    bad.append(f"{exp} {study} seed {s} fold {k}: {len(set(g.variant))} variants, "
+                               f"expected {len(want[(study, k)])} from {folds_path}")
+    if bad:
+        sys.exit("incomplete CV predictions:\n  " + "\n  ".join(bad[:20]))
+
+
 def main():
     argv = sys.argv[1:]
     prefix = "results/cv"
@@ -98,6 +122,7 @@ def main():
     pred = pd.concat([pd.read_csv(f, sep="\t").assign(exp=m["exp"], fold=int(m["fold"]),
                                                      seed=int(m["seed"])) for f, m in files])
     pred = pred.merge(var, on=["study", "variant"], how="left", validate="many_to_one")
+    check_complete(pred)
 
     summary, per_fold = [], []
     for (exp, study), d in pred.groupby(["exp", "study"]):
