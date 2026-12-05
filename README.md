@@ -9,13 +9,50 @@ Each variant has two alleles (ref and alt). Each allele is a short DNA sequence 
 ## How the files are organised (read this before running anything)
 
 - The scripts are **grouped by pipeline stage so they are easier to read**. In the project they all sat in one flat `code/` directory, and they import each other by name (for example `from metrics import allelic_metrics` or `from cnn import PairedCNN`). So **they will not run from these subfolders as they are.**
-- Every file is a byte-for-byte copy of the original (`cp -p`). The code has not been edited and no `sys.path` changes were added.
-- To run them, put them back into one flat folder. From a project root that has `data/` and `results/`:
+- Every file is a byte-for-byte copy of the original (`cp -p`), except that the four laptop runners in `08_cluster_and_aws_runners/final_tables/` now `cd` to `$PROJECT_ROOT` instead of a personal laptop path. No `sys.path` changes were added.
+- To run them, put them back into one flat folder. Set `SRC` to your clone of this repository and run
+  this from a project root that has (or will get) `data/` and `results/`:
   ```bash
-  mkdir -p code configs && find submission_code -name '*.py' -not -path '*/09_lockbox_package/*' -exec cp -p {} code/ \; && cp -p submission_code/08_cluster_and_aws_runners/laptop/run_v2_*.sh submission_code/08_cluster_and_aws_runners/laptop/run_cv_*.sh code/ && cp -p submission_code/03_model_training/configs/*.json configs/
+  SRC=/path/to/CS230-autoimmune-variant-scoring
+  mkdir -p code configs data/interim data/processed results/logs
+  find "$SRC" -name '*.py' -not -path '*/09_lockbox_package/*' -not -path '*/.git/*' -exec cp -p {} code/ \;
+  cp -p "$SRC"/08_cluster_and_aws_runners/laptop/run_v2_*.sh "$SRC"/08_cluster_and_aws_runners/laptop/run_cv_*.sh code/
+  cp -p "$SRC"/03_model_training/configs/*.json configs/
+  export PROJECT_ROOT="$PWD"
   ```
   No two `.py` files share a name, so nothing is overwritten inside `code/`. In the original layout, `run_stage2_queue.sh` sat at the project root, `jobs_v2.txt` in `results/search/`, and the other job lists in the folders named in `08_cluster_and_aws_runners/README.md`. Run every command from the project root. The scripts use relative paths such as `data/processed/...`, `results/...` and `code/...`.
 - Where each copied file came from: anything in `01`–`06` and `99`, unless noted otherwise, came from `code/`. `fetch.sh` came from `data/raw_atac/`. `emb_merge.py` came from `results/zs_borzoi/aws_scripts/` (on AWS it sat in `code/`). `make_figures.py` came from `final_report/`. The configs came from `configs/`. The runner sources are listed in `08_cluster_and_aws_runners/README.md`.
+
+## Naming: "lockbox" = the milestone test set
+
+In code and file names, the **lockbox** (fold −1) is the milestone test split: 2,072 T and 4,748 B
+variants (70 and 89 emVars). Baseline results on these loci were reported at the milestone; the final
+models were selected by cross-validation on the remaining loci only, and their frozen predictions were
+evaluated together in one run. The report calls it the *milestone test set*.
+
+## Result tables (`results_summary/`)
+
+Compact outputs so the report's tables can be checked without retraining (no raw data, labels or
+checkpoints):
+- `cv/FINAL_summary_all.tsv`, `cv/FINAL_paired_all.tsv`: every CV row (per-seed mean metrics, CIs,
+  activity- and SE-matched AUROC, sign accuracy) and the paired tests; `cv/fold_counts.tsv`: variants,
+  locus groups, active variants and emVars per fold.
+- `test_set/final_summary.tsv`, `final_paired.tsv`, `final_paired_families.tsv`, `final_exps.txt`, and
+  `evaluation_record.txt` (the timestamped record of the single evaluation run, with checksums of every
+  prediction file; the local path of the labels file is replaced by `<lockbox_package>`).
+- `nominations/calibration.tsv`, `calibration_strong_rule.tsv` (numerators and denominators of the
+  hit rates: T 29/122, B 76/230) and `strong_nominations_annotated.tsv` (the 51 candidates).
+
+## Known issues (found in review, Dec 4; not yet fixed, so the reported results are unchanged)
+
+- `eval_cv.py` defines completeness against the folds it finds: with predictions for only four of five
+  folds it still prints a summary. Before trusting a new summary, check that folds 0–4, all intended
+  seeds and the expected variants of each fold (from `cv_folds.tsv`) are present.
+- `nominate_gwas.py` (`cv_ref`) averages seeds positionally and assumes identical row order in every
+  seed's file. Reindex each seed by variant ID and assert equal sets before reusing it.
+- `import_external_scores.py` (`load_truth`) expects the cluster bundle's CV-only layout; with the full
+  tables from the preprocessing scripts it trips the "lockbox in CV pool" assertion. Filter `fold >= 0`
+  before joining labels.
 
 ## Folder map
 
@@ -29,6 +66,7 @@ Each variant has two alleles (ref and alt). Each allele is a short DNA sequence 
 | `06_gwas_nominations/` | 1 | The GWAS nomination pipeline |
 | `07_report_figures/` | 1 | Both report figures |
 | `08_cluster_and_aws_runners/` | 33 | Shell launchers and job lists (laptop, AWS, final 20,000-resample tables) |
+| `results_summary/` | 11 | Compact CV, test-set and nomination result tables (see above) |
 | `09_lockbox_package/` | 5 | The lockbox scoring/evaluation code as shared on Dec 1 (earlier versions of the `03`/`05` scripts; no labels) |
 | `99_exploratory_and_superseded/` | 12 + 8 configs | Milestone-only, superseded, unclear or never-run scripts, kept for completeness |
 | `requirements.txt` | 1 | Pinned Python packages (copied from the project root) |

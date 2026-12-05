@@ -1,0 +1,7 @@
+library	rule	n	emvars	rate	base	enrich
+T	main>=99	143	36	0.252	0.0295	8.5
+T	strong rule	122	29	0.238	0.0295	8.1
+T	main>=99, bz disagrees	21	7	0.333	0.0295	11.3
+B	main>=99	246	76	0.309	0.0175	17.7
+B	strong rule	230	76	0.33	0.0175	18.9
+B	main>=99, bz disagrees	16	0	0.0	0.0175	0.0
