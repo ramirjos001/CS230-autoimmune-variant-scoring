@@ -1,0 +1,139 @@
+{
+ "big_k7d6_c256": {
+  "arch": "cnnx",
+  "cfg": {
+   "c": 256,
+   "stem_k": 7,
+   "dilations": [
+    1,
+    2,
+    4,
+    8,
+    1,
+    2
+   ]
+  },
+  "pretrain": true,
+  "note": "frozen best (k7_deep6) at 2x width",
+  "params": 1257856
+ },
+ "big_k7d6_c320": {
+  "arch": "cnnx",
+  "cfg": {
+   "c": 320,
+   "stem_k": 7,
+   "dilations": [
+    1,
+    2,
+    4,
+    8,
+    1,
+    2
+   ]
+  },
+  "pretrain": true,
+  "note": "frozen best at 2.5x width",
+  "params": 1940928
+ },
+ "big_k7d8_c256": {
+  "arch": "cnnx",
+  "cfg": {
+   "c": 256,
+   "stem_k": 7,
+   "dilations": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    1,
+    2,
+    4
+   ]
+  },
+  "pretrain": true,
+  "note": "wider and deeper (8 blocks)",
+  "params": 1652608
+ },
+ "big_k7d12_c192": {
+  "arch": "cnnx",
+  "cfg": {
+   "c": 192,
+   "stem_k": 7,
+   "dilations": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32
+   ]
+  },
+  "pretrain": true,
+  "note": "deep: two dilation cycles (12 blocks)",
+  "params": 1389248
+ },
+ "big_k7d6_c256_se": {
+  "arch": "cnnx",
+  "cfg": {
+   "c": 256,
+   "stem_k": 7,
+   "dilations": [
+    1,
+    2,
+    4,
+    8,
+    1,
+    2
+   ],
+   "se": true
+  },
+  "pretrain": true,
+  "note": "big_k7d6_c256 + squeeze-excitation",
+  "params": 1456384
+ },
+ "big_legnet_1m": {
+  "arch": "legnet",
+  "cfg": {
+   "stem": 64,
+   "stem_k": 11,
+   "channels": [
+    128,
+    128,
+    128,
+    128
+   ],
+   "k": 9,
+   "expand": 4,
+   "pool_every": 1
+  },
+  "pretrain": true,
+  "note": "LegNet-style, 4 blocks of 128, pool after each (like MPRALegNet)",
+  "params": 939008
+ },
+ "big_legnet_l": {
+  "arch": "legnet",
+  "cfg": {
+   "stem": 64,
+   "stem_k": 11,
+   "channels": [
+    128,
+    160,
+    192,
+    224
+   ],
+   "k": 9,
+   "expand": 4,
+   "pool_every": 1
+  },
+  "pretrain": true,
+  "note": "LegNet-style, growing widths like MPRALegNet (80-128) but wider",
+  "params": 1600224
+ }
+}

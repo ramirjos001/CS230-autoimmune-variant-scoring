@@ -1,0 +1,131 @@
+{
+ "id": "srch_k7_deep6",
+ "arch": "cnnx",
+ "cfg": {
+  "stem_k": 7,
+  "dilations": [
+   1,
+   2,
+   4,
+   8,
+   1,
+   2
+  ]
+ },
+ "extra": "",
+ "cvsafe_lenti_encoder": "results/pretrain/encoder_lentimpra_cvsafe_srch_k7_deep6.pt",
+ "rule": "best mean inner-val skew rho (seed 0, folds then T/B); tie-break matched AUROC",
+ "n_candidates": 10,
+ "table": [
+  {
+   "id": "srch_k7_deep6",
+   "val_rho": 0.3227,
+   "val_rho_T": 0.2787,
+   "val_rho_B": 0.3667,
+   "val_matched": 0.5778,
+   "allseeds_rho_T": 0.2666,
+   "allseeds_rho_B": 0.3667,
+   "seeds_T": "0,1,2",
+   "seeds_B": "0"
+  },
+  {
+   "id": "srch_wide192_deep6",
+   "val_rho": 0.3113,
+   "val_rho_T": 0.2748,
+   "val_rho_B": 0.3477,
+   "val_matched": 0.5737,
+   "allseeds_rho_T": 0.2748,
+   "allseeds_rho_B": 0.3477,
+   "seeds_T": "0",
+   "seeds_B": "0"
+  },
+  {
+   "id": "srch_esrho",
+   "val_rho": 0.3104,
+   "val_rho_T": 0.2935,
+   "val_rho_B": 0.3273,
+   "val_matched": 0.5502,
+   "allseeds_rho_T": 0.2935,
+   "allseeds_rho_B": 0.3273,
+   "seeds_T": "0",
+   "seeds_B": "0"
+  },
+  {
+   "id": "srch_deep8",
+   "val_rho": 0.3015,
+   "val_rho_T": 0.2713,
+   "val_rho_B": 0.3316,
+   "val_matched": 0.5523,
+   "allseeds_rho_T": 0.2713,
+   "allseeds_rho_B": 0.3316,
+   "seeds_T": "0",
+   "seeds_B": "0"
+  },
+  {
+   "id": "srch_drop035",
+   "val_rho": 0.2977,
+   "val_rho_T": 0.2621,
+   "val_rho_B": 0.3333,
+   "val_matched": 0.5718,
+   "allseeds_rho_T": 0.2621,
+   "allseeds_rho_B": 0.3333,
+   "seeds_T": "0",
+   "seeds_B": "0"
+  },
+  {
+   "id": "srch_wide256",
+   "val_rho": 0.2952,
+   "val_rho_T": 0.2733,
+   "val_rho_B": 0.3171,
+   "val_matched": 0.5655,
+   "allseeds_rho_T": 0.2733,
+   "allseeds_rho_B": 0.3171,
+   "seeds_T": "0",
+   "seeds_B": "0"
+  },
+  {
+   "id": "lenti_cnn",
+   "val_rho": 0.2917,
+   "val_rho_T": 0.2686,
+   "val_rho_B": 0.3148,
+   "val_matched": 0.545,
+   "allseeds_rho_T": 0.2671,
+   "allseeds_rho_B": 0.3178,
+   "seeds_T": "0,1,2",
+   "seeds_B": "0,1,2"
+  },
+  {
+   "id": "srch_legnet_s",
+   "val_rho": 0.2905,
+   "val_rho_T": 0.2451,
+   "val_rho_B": 0.3358,
+   "val_matched": 0.5634,
+   "allseeds_rho_T": 0.2451,
+   "allseeds_rho_B": 0.3358,
+   "seeds_T": "0",
+   "seeds_B": "0"
+  },
+  {
+   "id": "srch_se_k5",
+   "val_rho": 0.2807,
+   "val_rho_T": 0.2382,
+   "val_rho_B": 0.3231,
+   "val_matched": 0.5345,
+   "allseeds_rho_T": 0.2382,
+   "allseeds_rho_B": 0.3231,
+   "seeds_T": "0",
+   "seeds_B": "0"
+  },
+  {
+   "id": "srch_lamskew3",
+   "val_rho": 0.2752,
+   "val_rho_T": 0.2517,
+   "val_rho_B": 0.2987,
+   "val_matched": 0.5642,
+   "allseeds_rho_T": 0.2517,
+   "allseeds_rho_B": 0.2987,
+   "seeds_T": "0",
+   "seeds_B": "0"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+.venv/bin/python -W ignore code/eval_cv_paired.py --study T --n_boot 20000 --holm skew_rho --ref single_T_srch_k7_deep6 --alt single_T_k7_em03 single_T_k7_em3 single_T_k7_noskew single_T_k7_actonly --out results/final_abl/paired_T_k7_ablations_vs_k7_deep6.tsv > results/final_abl/logs/paired_T_k7.log 2>&1
+.venv/bin/python -W ignore code/eval_cv_paired.py --study B --n_boot 20000 --holm skew_rho --ref single_B_srch_k7_deep6 --alt single_B_k7_em03 single_B_k7_em3 single_B_k7_noskew single_B_k7_actonly --out results/final_abl/paired_B_k7_ablations_vs_k7_deep6.tsv > results/final_abl/logs/paired_B_k7.log 2>&1
+.venv/bin/python -W ignore code/eval_cv.py --n_boot 20000 --out results/final_abl/summary_single_T_k7_em03 single_T_k7_em03 > results/final_abl/logs/summary_single_T_k7_em03.log 2>&1
+.venv/bin/python -W ignore code/eval_cv.py --n_boot 20000 --out results/final_abl/summary_single_B_k7_em03 single_B_k7_em03 > results/final_abl/logs/summary_single_B_k7_em03.log 2>&1
+.venv/bin/python -W ignore code/eval_cv.py --n_boot 20000 --out results/final_abl/summary_single_T_k7_em3 single_T_k7_em3 > results/final_abl/logs/summary_single_T_k7_em3.log 2>&1
+.venv/bin/python -W ignore code/eval_cv.py --n_boot 20000 --out results/final_abl/summary_single_B_k7_em3 single_B_k7_em3 > results/final_abl/logs/summary_single_B_k7_em3.log 2>&1
+.venv/bin/python -W ignore code/eval_cv.py --n_boot 20000 --out results/final_abl/summary_single_T_k7_noskew single_T_k7_noskew > results/final_abl/logs/summary_single_T_k7_noskew.log 2>&1
+.venv/bin/python -W ignore code/eval_cv.py --n_boot 20000 --out results/final_abl/summary_single_B_k7_noskew single_B_k7_noskew > results/final_abl/logs/summary_single_B_k7_noskew.log 2>&1
+.venv/bin/python -W ignore code/eval_cv.py --n_boot 20000 --out results/final_abl/summary_single_T_k7_actonly single_T_k7_actonly > results/final_abl/logs/summary_single_T_k7_actonly.log 2>&1
+.venv/bin/python -W ignore code/eval_cv.py --n_boot 20000 --out results/final_abl/summary_single_B_k7_actonly single_B_k7_actonly > results/final_abl/logs/summary_single_B_k7_actonly.log 2>&1

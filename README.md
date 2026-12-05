@@ -1,0 +1,104 @@
+# CS230 final project: code
+
+**Predicting allelic effects of autoimmune variants from MPRA data.** Tivadar Torok, Ren Aca, Josephine Ramirez.
+
+## Project in one paragraph
+
+Each variant has two alleles (ref and alt). Each allele is a short DNA sequence (200 bp) measured in a massively parallel reporter assay (MPRA). We train a paired model (`PairedCNN` in `03_model_training/cnn.py`). It runs one shared sequence encoder on each allele, predicts each allele's activity, and outputs the allelic skew `delta = a(alt) − a(ref)` plus an emVar (significant allelic effect) probability. There are two libraries: T cells (Ho et al. 2025) and B cells (Fu et al. 2024). The main metric is skew ρ, the Spearman correlation between predicted and measured skew on active variants. We compare k-mer baselines, four encoder types, lentiMPRA and ATAC pretraining, and frozen features from Borzoi and ChromBPNet. We also compare zero-shot scores from Borzoi, ChromBPNet, MPRALegNet and AlphaGenome. All models use 5-fold cross-validation grouped by 50-kb locus, and a held-out lockbox that was opened once at the end. Last, the Borzoi-feature model scores GWAS candidate variants for 30 autoimmune diseases, which gives a calibrated list of nominations.
+
+## How the files are organised (read this before running anything)
+
+- The scripts are **grouped by pipeline stage so they are easier to read**. In the project they all sat in one flat `code/` directory, and they import each other by name (for example `from metrics import allelic_metrics` or `from cnn import PairedCNN`). So **they will not run from these subfolders as they are.**
+- Every file is a byte-for-byte copy of the original (`cp -p`). The code has not been edited and no `sys.path` changes were added.
+- To run them, put them back into one flat folder. From a project root that has `data/` and `results/`:
+  ```bash
+  mkdir -p code configs && find submission_code -name '*.py' -exec cp -p {} code/ \; && cp -p submission_code/08_cluster_and_aws_runners/laptop/run_v2_*.sh submission_code/08_cluster_and_aws_runners/laptop/run_cv_*.sh code/ && cp -p submission_code/03_model_training/configs/*.json configs/
+  ```
+  No two `.py` files share a name, so nothing is overwritten inside `code/`. In the original layout, `run_stage2_queue.sh` sat at the project root, `jobs_v2.txt` in `results/search/`, and the other job lists in the folders named in `08_cluster_and_aws_runners/README.md`. Run every command from the project root. The scripts use relative paths such as `data/processed/...`, `results/...` and `code/...`.
+- Where each copied file came from: anything in `01`–`06` and `99`, unless noted otherwise, came from `code/`. `fetch.sh` came from `data/raw_atac/`. `emb_merge.py` came from `results/zs_borzoi/aws_scripts/` (on AWS it sat in `code/`). `make_figures.py` came from `final_report/`. The configs came from `configs/`. The runner sources are listed in `08_cluster_and_aws_runners/README.md`.
+
+## Folder map
+
+| Folder | Files | What it holds |
+|---|---|---|
+| `01_data/` | 10 | Build the variant tables, oligo pairs, locus groups, CV folds and lockbox, the CV-safe lentiMPRA set and the ATAC windows |
+| `02_baselines/` | 2 | k-mer, frozen-probe and GC-change baselines |
+| `03_model_training/` | 8 + 15 configs | The paired model, encoder pretraining, model selection, the frozen best config, the checkpoint manifest |
+| `04_pretrained_features_and_zero_shot/` | 7 | Borzoi / ChromBPNet / MPRALegNet / AlphaGenome scoring, the importer to CV files, the fixed 50/50 average |
+| `05_evaluation/` | 7 | Metrics, pooled CV bootstrap, paired tests, the noise ceiling, lockbox scoring and the one-time lockbox evaluation, the final tables |
+| `06_gwas_nominations/` | 1 | The GWAS nomination pipeline |
+| `07_report_figures/` | 1 | Both report figures |
+| `08_cluster_and_aws_runners/` | 32 | Shell launchers and job lists (laptop, AWS, final 20,000-resample tables) |
+| `99_exploratory_and_superseded/` | 12 + 8 configs | Milestone-only, superseded, unclear or never-run scripts, kept for completeness |
+| `requirements.txt` | 1 | Pinned Python packages (copied from the project root) |
+
+Each folder has its own `README.md` with one line per file.
+
+## Pipeline order (inputs → outputs)
+
+1. **Data** (`01_data`). Raw supplements, GEO, ENCODE and hg38 files → `xlsx_to_tsv.py` → `build_dataset.py` (`data/processed/variants.tsv`) → `make_cv_folds.py` (`data/processed/cv_folds.tsv`: folds 0–4 plus lockbox fold −1) → `build_lentimpra.py --exclude all` (`lentimpra_cvsafe.tsv`, for pretraining). `make_cluster_bundle.py` writes the label-free `data/variants_scoring.tsv`, `data/labels_cvpool.tsv` and the 50-kb exclusion BED that later stages read. `fetch.sh` + `build_atac_windows.py` → `data/atac_windows.tsv`.
+2. **Baselines** (`02_baselines`). `variants.tsv` + `cv_folds.tsv` → per-fold prediction files `results/cnn/<exp>_cv<k>_seed0_{T,B}.tsv`.
+3. **Training** (`03_model_training`). `pretrain_lentimpra.py` / `pretrain_multitask.py` → encoder weights in `results/pretrain/`. `cnn.py --cv ...` → per-fold predictions in `results/cnn/` and checkpoints in `results/models/`. `eval_cv_select.py` + `freeze_best_cnn.py` use inner-validation folds only → `best_cnn.json` (the `k7_deep6` encoder).
+4. **Pretrained features and zero-shot** (`04_...`, run on AWS). `zs_*.py` → long-format scores and embeddings (`.tsv.gz`, `.npz`). The embeddings go into `cnn.py --borzoi ...`. `import_external_scores.py` turns the zero-shot scores into the same per-fold files as the CNNs. `ensemble_zs.py` makes the 50/50 CNN + ChromBPNet rows.
+5. **Evaluation** (`05_evaluation`). Per-fold files → `eval_cv.py` / `eval_cv_paired.py` (20,000 locus-group bootstrap resamples, driven by the job lists in `08`) → `compile_final_tables.py` → `results/FINAL_summary_all.tsv`, `results/FINAL_paired_all.tsv`. Lockbox: `score_lockbox.py` (label-free predictions) → `eval_lockbox.py` (run once, 2026-12-03) → `results/lockbox_eval/final_summary.tsv`.
+6. **Nominations** (`06_gwas_nominations`). GWAS Catalog leads → LD proxies → Borzoi/ChromBPNet scoring on AWS (`08/aws/run_nominate2.sh`) → `nominate_gwas.py score / enscheck / rank` → `results/nominate/*`.
+7. **Figures** (`07_report_figures`). Final tables and the nomination calibration file → `final_report/figures/*.pdf`.
+
+## Environment
+
+- `pip install -r requirements.txt` (torch 2.8.0, numpy 2.0.2, pandas 2.3.3, scikit-learn 1.6.1, scipy 1.13.1, openpyxl).
+- **Python version: verify.** The project docs (CLAUDE.md, code README) say Python 3.9.6. The project's `.venv` is Python 3.12.4 with the same pinned packages. The docs do not say which one the later laptop runs used.
+- Hardware: an Apple-silicon laptop (`mps`) and one AWS g5.2xlarge (A10G GPU, `/opt/pytorch/bin/python3`, a different torch build).
+- Packages that are **not** in `requirements.txt` but are needed by some scripts: `matplotlib` (figures); `borzoi_pytorch` (Borzoi); `bpnetlite` (ChromBPNet); `alphagenome` (AlphaGenome Atlas API); the MPRALegNet authors' `human_legnet` repo (run from inside it). These were installed separately on AWS.
+- Run `cnn.py` with `-W ignore`, and never with `python -I`, because it imports sibling modules.
+
+## How to reproduce the headline results
+
+These commands are quoted from the project's `CODE_GUIDE.md` §9 and `MODELS_AND_TRAINING.md`. They assume the original flat layout (`code/`, `configs/`, `data/`, `results/`). **Almost every command writes into `results/` and overwrites files with the same exp/tag or `--out`. Work in a copy of the project, and use new tags and new `--out` prefixes.** Runs from scratch on MPS are not bit-reproducible. Expect values within the seed spread.
+
+1. **Data** (needs the raw downloads, not included): `xlsx_to_tsv.py` → `build_dataset.py` → `parse_mpravardb.py` → `build_extra_lcl.py` → `build_external_lcl.py` → `build_lentimpra.py` → `make_cv_folds.py` → `build_lentimpra.py --exclude all`.
+2. **Baselines:** `python code/baseline_cv.py`
+3. **Scratch and lentiMPRA encoders:** `bash code/run_cv_arch.sh <arch>` for each of the 4 archs, and `bash code/run_cv_lenti.sh`
+4. **Transfer and the item-7 search, stage 1:** `bash code/run_v2_queue.sh results/search/jobs_v2.txt 3`. **Stage 2:** `bash code/run_v2_stage2.sh k7_deep6:1 k7_deep6:2` and `bash run_stage2_queue.sh` (project root).
+5. **Selection and freeze:** `eval_cv_select.py --lib {T,B} --cands single_<L>_lenti_cnn single_<L>_srch_<9 ids>`, then `python code/freeze_best_cnn.py`
+6. **Any single checkpoint:** `.venv/bin/python -W ignore code/cnn.py --exp single_<T|B> --cv <k> --seeds <s> <flags> --tag <tag>`, with the flags taken from the `command` column of `results/models/MANIFEST_all.tsv`. Common recipe K7: `--arch cnnx --arch_cfg configs/cfg_k7_deep6.json --init results/pretrain/encoder_lentimpra_cvsafe_srch_k7_deep6.pt`
+7. **ATAC test:** `data/raw_atac/fetch.sh`, then `build_atac_windows.py` (the command in its docstring), then `results/aws_scripts/run_atac_linemb.sh` (AWS paths).
+8. **Zero-shot (AWS):** `zs_borzoi.py`, `zs_chrombpnet.py`, `zs_mpralegnet.py`, `zs_alphagenome_atlas.py` (the commands in their docstrings), then `import_external_scores.py zs --zs <file> --tracks <file> --filter "assay=DNASE|ATAC;cell_type=CD4|\bT[- ]cell|\bB cell|GM12878" --how select` (and `--how mean`).
+9. **Feature models and controls (AWS):** `results/aws_scripts/run_bz.sh`, `run_cbp.sh`, `run_cbplc.sh`, and `jobs_abl.txt` / `jobs_abl2.txt`.
+10. **Fixed 50/50 average:** `ensemble_zs.py --cnn <row> --zs zs_chrombpnet_genomic_mean --study <T|B> --out ens_<L>_k7_cbpzs`
+11. **Final tables:** the job lists (`results/final/jobs.txt`, `aws_scripts/jobs_bz.txt`, `final_abl/jobs{1,2}.txt`, `final_cbp/jobs_*.txt`), then `.venv/bin/python code/compile_final_tables.py`
+12. **Lockbox predictions:** `score_lockbox.py --exp <row> --seeds 0 1 2`, the importer (zero-shot rows) and `ensemble_zs.py --lockbox`. **Lockbox metrics** (one-time only, already done; it refuses to run twice):
+    ```
+    .venv/bin/python -W ignore code/eval_lockbox.py --labels <file> --exps <rows> \
+        --ref_T single_T_srch_k7_deep6 --ref_B single_B_srch_k7_deep6 --n_boot 20000 \
+        --out results/lockbox_eval/final --i_am_opening_the_lockbox
+    ```
+13. **Nominations:** `.venv/bin/python -W ignore code/nominate_gwas.py score results/nominate --borzoi results/nominate/borzoi_embeddings.npz --genome <hg38.2bit>`, then `nominate_gwas.py enscheck results/nominate --cbp <ChromBPNet tsv>`, then `.venv/bin/python code/nominate_gwas.py rank results/nominate`. (The `leads` and `proxies` subcommands come first; `proxies` ran on AWS through `run_nominate2.sh`.)
+14. **Figures:** `.venv/bin/python final_report/make_figures.py`
+
+## Report tables and figures → scripts
+
+| Report item | What it shows | Produced by | Results file |
+|---|---|---|---|
+| Table `tab:cv` | CV skew ρ, matched AUROC, AP per model, 95% CI | `eval_cv.py --n_boot 20000` (job lists in `08`) → `compile_final_tables.py` | `results/FINAL_summary_all.tsv` (paired diffs: `FINAL_paired_all.tsv`) |
+| Table `tab:cv_extra` (appendix) | GC change, transformer + lentiMPRA, Borzoi-only, MPRALegNet | same | `FINAL_summary_all.tsv` |
+| Table `tab:lockbox` | Lockbox skew ρ, matched AUROC, AP | `score_lockbox.py`, `import_external_scores.py`, `ensemble_zs.py --lockbox` → `eval_lockbox.py` | `results/lockbox_eval/final_summary.tsv`, `final_paired.tsv` |
+| Figure `fig:lockbox` | CV vs lockbox skew ρ | `07_report_figures/make_figures.py` | `FINAL_summary_all.tsv`, `lockbox_eval/final_summary.tsv` |
+| Table `tab:noms` | Top GWAS nominations | `nominate_gwas.py rank` + an annotation step (no script for it in the project) | `results/nominate/strong_nominations_annotated.tsv`, `nominations_all.tsv` |
+| Figure `fig:calib` | emVar rate in the top 10/5/2/1% of predicted \|Δ\| | `nominate_gwas.py score` → `make_figures.py` | `results/nominate/calibration.tsv` |
+| Text: nested-selection row | Selection done inside CV | `eval_cv_select.py` → `eval_cv.py` | `results/final/summary_single_{T,B}_nested_srch_summary.tsv` |
+| Text: platform check | Laptop vs AWS retrain of `k7_deep6` | `eval_cv_paired.py` (`08/aws/jobs_bz.txt`) | `results/final_bz/paired_{T,B}_k7aws_vs_k7_deep6.tsv` |
+
+Some result files have no writer script in the project: `final_paired_families.tsv`, `strong_nominations_annotated.tsv`, `calibration_strong_rule.tsv`, `zs_chrombpnet_logcounts.npz`, and the zero-shot variant lists `windows231.tsv` / `borzoi_variants.tsv`.
+
+## Notes
+
+- **AlphaGenome is used for evaluation only** (licence). Its scores are a comparison row. They are never a training input, label or teacher. Only Borzoi and ChromBPNet outputs were used as model inputs.
+- **Not included:** data, model weights (`.pt`), feature files (`.npz`), result tables (`.tsv`), logs, the virtual environment and caches.
+  - MPRA data: T cells from the Ho et al. 2025 GitHub repo (`BenaroyaResearch/primary_T_MPRA`) and the Mouri et al. 2022 supplement. B cells from GEO GSE254502 and the Fu et al. 2024 supplement (PMC10943488).
+  - Pretraining data: ENCODE lentiMPRA (ENCFF631LHA, ENCFF774DYO, ENCFF971UBA), Calderon 2019 immune ATAC (GEO GSE118189), the UCSC hg38 genome and liftOver chain, and MPRAVarDB (milestone only).
+  - External model weights (public): Borzoi `johahi/borzoi-replicate-0`; ChromBPNet GM12878 ENCODE ENCSR389HIH / ENCFF142IOR and CD4⁺ T Zenodo 19898941; MPRALegNet Zenodo 10558183; AlphaGenome via its API only.
+  - The full download commands are in the project's `HANDOFF.md` §4.5.
+  - Our 1,070 fine-tuned checkpoints and 19 pretrained encoders are listed with their exact commands and sha256 in `results/models/MANIFEST_all.tsv` and `results/pretrain/MANIFEST_pretrain.tsv` (built by `03_model_training/make_weights_manifest.py`).
+- **Left out on purpose** (packaging only, not part of the method): `code/make_handout.py` (built the hand-off folder) and `code/README.md` (out of date; this README replaces it). Also left out: two encoder `.pt` files in `configs/` (weights), `__pycache__/`, and the duplicate copies of `run_bz.sh` / `jobs_bz.txt` in `results/zs_borzoi/aws_scripts/` (byte-identical to the ones in `08/aws/`). `make_cluster_bundle.py` **is** included, in `01_data`, because it wrote the label-free scoring table, the CV-pool labels and the exclusion BED.
+- Some runner scripts contain hard-coded AWS paths (`/home/ubuntu/...`), left unchanged so they show what actually ran. The laptop runners read the project root from `$PROJECT_ROOT`.

@@ -1,0 +1,18 @@
+# Plan v2 local jobs, priority order (written 2026-11-23 18:45 PT). One line = one job.
+# Items 3 and 5: cross-library transfer (CNN, 3 seeds, 5 folds)
+.venv/bin/python -W ignore code/cnn.py --exp single_T --cv 0 1 2 3 4 --seeds 0 1 2 --arch cnn --init_cv "results/models/single_B_lenti_cnn_cv{fold}_seed{seed}.pt" --tag _LX_cnn > results/logs/cv_LX_T_cnn.log 2>&1
+.venv/bin/python -W ignore code/cnn.py --exp single_T --cv 0 1 2 3 4 --seeds 0 1 2 --arch cnn --init_cv "results/models/single_B_scratch_cnn_cv{fold}_seed{seed}.pt" --tag _X_cnn > results/logs/cv_X_T_cnn.log 2>&1
+.venv/bin/python -W ignore code/cnn.py --exp single_B --cv 0 1 2 3 4 --seeds 0 1 2 --arch cnn --init_cv "results/models/single_T_lenti_cnn_cv{fold}_seed{seed}.pt" --tag _LX_cnn > results/logs/cv_LX_B_cnn.log 2>&1
+.venv/bin/python -W ignore code/cnn.py --exp single_B --cv 0 1 2 3 4 --seeds 0 1 2 --arch cnn --init_cv "results/models/single_T_scratch_cnn_cv{fold}_seed{seed}.pt" --tag _X_cnn > results/logs/cv_X_B_cnn.log 2>&1
+# Item 7 stage 1 (seed 0): configs that reuse the CV-safe CNN encoder
+bash code/run_v2_search.sh esrho
+bash code/run_v2_search.sh lamskew3
+bash code/run_v2_search.sh drop035
+# Item 7 stage 1: configs that need their own CV-safe lentiMPRA encoder (cheapest first)
+bash code/run_v2_search.sh legnet_s
+bash code/run_v2_search.sh k7_deep6
+bash code/run_v2_search.sh se_k5
+bash code/run_v2_search.sh deep8
+bash code/run_v2_search.sh wide192_deep6
+bash code/run_v2_search.sh wide256
+bash code/run_v2_search.sh legnet_m

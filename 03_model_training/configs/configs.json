@@ -1,0 +1,110 @@
+{
+ "wide256": {
+  "arch": "cnnx",
+  "cfg": {
+   "c": 256
+  },
+  "pretrain": true
+ },
+ "deep8": {
+  "arch": "cnnx",
+  "cfg": {
+   "dilations": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    1,
+    2,
+    4
+   ]
+  },
+  "pretrain": true
+ },
+ "wide192_deep6": {
+  "arch": "cnnx",
+  "cfg": {
+   "c": 192,
+   "dilations": [
+    1,
+    2,
+    4,
+    8,
+    16,
+    32
+   ]
+  },
+  "pretrain": true
+ },
+ "k7_deep6": {
+  "arch": "cnnx",
+  "cfg": {
+   "stem_k": 7,
+   "dilations": [
+    1,
+    2,
+    4,
+    8,
+    1,
+    2
+   ]
+  },
+  "pretrain": true
+ },
+ "se_k5": {
+  "arch": "cnnx",
+  "cfg": {
+   "k": 5,
+   "se": true
+  },
+  "pretrain": true
+ },
+ "legnet_s": {
+  "arch": "legnet",
+  "cfg": {
+   "stem": 64,
+   "channels": [
+    64,
+    64,
+    64,
+    64
+   ],
+   "expand": 2
+  },
+  "pretrain": true
+ },
+ "legnet_m": {
+  "arch": "legnet",
+  "cfg": {
+   "stem": 64,
+   "channels": [
+    128,
+    128,
+    64,
+    64
+   ],
+   "expand": 4
+  },
+  "pretrain": true
+ },
+ "drop035": {
+  "arch": "cnnx",
+  "cfg": {
+   "p": 0.35
+  },
+  "pretrain": false
+ },
+ "esrho": {
+  "arch": "cnn",
+  "cfg": {},
+  "pretrain": false,
+  "extra": "--es rho"
+ },
+ "lamskew3": {
+  "arch": "cnn",
+  "cfg": {},
+  "pretrain": false,
+  "extra": "--lam 3 1 1"
+ }
+}
