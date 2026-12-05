@@ -9,9 +9,11 @@ Each variant has two alleles (ref and alt). Each allele is a short DNA sequence 
 ## How the files are organised (read this before running anything)
 
 - The scripts are **grouped by pipeline stage so they are easier to read**. In the project they all sat in one flat `code/` directory, and they import each other by name (for example `from metrics import allelic_metrics` or `from cnn import PairedCNN`). So **they will not run from these subfolders as they are.**
-- Every file is a byte-for-byte copy of the original (`cp -p`), except that the four laptop runners in `08_cluster_and_aws_runners/final_tables/` now `cd` to `$PROJECT_ROOT` instead of a personal laptop path, and the three fixes listed under "Fixes after review". No `sys.path` changes were added.
+- Every file is a byte-for-byte copy of the original (`cp -p`), with these exceptions: the four laptop runners in `08_cluster_and_aws_runners/final_tables/` now `cd` to `$PROJECT_ROOT` instead of a personal laptop path; `05_evaluation/eval_cv.py`, `06_gwas_nominations/nominate_gwas.py` and `04_pretrained_features_and_zero_shot/import_external_scores.py` carry the fixes under "Fixed after review" (originals: `git show 3b4ae0a:<path>`); and `05_evaluation/make_paired_families.py` is new (see below). No `sys.path` changes were added.
 - To run them, put them back into one flat folder. Set `SRC` to your clone of this repository and run
-  this from a project root that has (or will get) `data/` and `results/`:
+  this from a project root **outside the clone** that has (or will get) `data/` and `results/`. (Inside
+  the clone, `find` also picks up the new `code/` folder, so a rerun copies every script onto itself and
+  prints a "same file" warning for each.)
   ```bash
   SRC=/path/to/CS230-autoimmune-variant-scoring
   mkdir -p code configs data/interim data/processed results/logs
@@ -43,19 +45,38 @@ checkpoints):
 - `nominations/calibration.tsv`, `calibration_strong_rule.tsv` (numerators and denominators of the
   hit rates: T 29/122, B 76/230) and `strong_nominations_annotated.tsv` (the 51 candidates).
 
-## Fixes after review (Dec 4)
+## Fixed after review (Dec 4)
 
-Three failure modes found in review are fixed in this repository. None changes a reported result:
-- `05_evaluation/eval_cv.py` now refuses to summarise an incomplete run (`check_complete`): folds 0–4
-  must all be present, every seed must have every fold, no variant may repeat within a fold file, and
-  each fold's variants must equal that fold in `cv_folds.tsv`. All 101 experiments in our
-  `results/cnn/`, including every row in the report, pass this check.
-- `06_gwas_nominations/nominate_gwas.py` (`cv_ref`) now aligns the seeds by variant ID instead of by row
-  position, and asserts that they cover the same variants. The historical files share one row order
-  in all 60 fold-by-model sets used for nominations, so the 51 nominations are unchanged.
-- `04_pretrained_features_and_zero_shot/import_external_scores.py` (`load_truth`) now keeps CV rows
-  (`fold >= 0`) before appending the label-free test rows, so it also works with the full tables
-  produced by the preprocessing scripts, not only with the cluster bundle.
+Three bugs found in a code review of commit 9f0f2c9 are fixed. For complete, correctly aligned inputs
+each fixed script gives byte-identical output to its version in commit `3b4ae0a`; this was tested on a
+synthetic fixture (300 variants per study, 5 folds, fold −1 rows, 3 seeds), together with every failure
+case below. None of the bugs affected the published results:
+- **`05_evaluation/eval_cv.py`** used to judge completeness against whichever folds were present and
+  silently dropped a seed missing a fold. It now validates every input against `cv_folds.tsv` before
+  computing anything: every seed must have all CV folds, and each fold file must hold exactly that
+  fold's variants, without duplicates. On any problem it prints every one (exp, study, seed, fold, and
+  the missing, extra or duplicated variants) and exits without writing. `--seeds 0 1 2` requires
+  exactly those seeds (**pass it for trained models**); `--skip_incomplete` leaves incomplete
+  experiments out and lists them on stderr instead. *Published tables:* all 150 rows of
+  `results_summary/cv/FINAL_summary_all.tsv` cover the full CV pool (n and emVars equal the totals in
+  `cv/fold_counts.tsv`: T 14,088 / 415, B 24,355 / 425), and all 101 experiments in our `results/cnn/`
+  pass the new check, so the bug did not affect them.
+- **`06_gwas_nominations/nominate_gwas.py` (`cv_ref`)** averaged the three seeds by row position and
+  attached seed 0's index, so a reordered file would mix different variants' predictions. It now checks
+  that each seed's variant IDs are unique and the same set (a clear error names exp, fold and seed),
+  then aligns every seed to seed 0's row order before the same `np.mean`. *Historical check:* on the
+  original prediction files in `~/cs230_bz/results/cnn/` (AWS), the variant column is in the same order
+  in all three seeds for every experiment in `EXPS` across folds 0–4 (30 of 30 sets), so the 51
+  nominations and the hit rates are unaffected.
+- **`04_pretrained_features_and_zero_shot/import_external_scores.py` (`load_truth`)** only worked with
+  the cluster bundle's CV-only tables. It now keeps `fold >= 0` rows before joining labels, so fold −1
+  labels never enter the table, and appends fold −1 once, label-free, from `data/variants_scoring.tsv`
+  if it exists or else from the full tables (in `variants.tsv` order). The "lockbox in CV pool"
+  assertion still fires if a fold −1 variant ends up among the CV rows. The old code failed loudly
+  rather than giving wrong output, and the published runs used the bundle, so results are unaffected.
+
+`09_lockbox_package/code/eval_cv.py` is the frozen Dec 1 copy, with the old completeness logic; it is
+left unchanged on purpose, as a historical record.
 
 ## Folder map
 
@@ -65,7 +86,7 @@ Three failure modes found in review are fixed in this repository. None changes a
 | `02_baselines/` | 2 | k-mer, frozen-probe and GC-change baselines |
 | `03_model_training/` | 8 + 15 configs | The paired model, encoder pretraining, model selection, the frozen best config, the checkpoint manifest |
 | `04_pretrained_features_and_zero_shot/` | 7 | Borzoi / ChromBPNet / MPRALegNet / AlphaGenome scoring, the importer to CV files, the fixed 50/50 average |
-| `05_evaluation/` | 7 | Metrics, pooled CV bootstrap, paired tests, the noise ceiling, lockbox scoring and the one-time lockbox evaluation, the final tables |
+| `05_evaluation/` | 8 | Metrics, pooled CV bootstrap, paired tests, the noise ceiling, lockbox scoring and the one-time lockbox evaluation, the final tables |
 | `06_gwas_nominations/` | 1 | The GWAS nomination pipeline |
 | `07_report_figures/` | 1 | Both report figures |
 | `08_cluster_and_aws_runners/` | 33 | Shell launchers and job lists (laptop, AWS, final 20,000-resample tables) |
@@ -131,12 +152,12 @@ These commands are quoted from the project's `CODE_GUIDE.md` §9 and `MODELS_AND
 | Text: nested-selection row | Selection done inside CV | `eval_cv_select.py` → `eval_cv.py` | `results/final/summary_single_{T,B}_nested_srch_summary.tsv` |
 | Text: platform check | Laptop vs AWS retrain of `k7_deep6` | `eval_cv_paired.py` (`08/aws/jobs_bz.txt`) | `results/final_bz/paired_{T,B}_k7aws_vs_k7_deep6.tsv` |
 
-Some result files have no writer script in the project: `final_paired_families.tsv`, `strong_nominations_annotated.tsv`, `calibration_strong_rule.tsv`, `zs_chrombpnet_logcounts.npz`, and the zero-shot variant lists `windows231.tsv` / `borzoi_variants.tsv`.
+`final_paired_families.tsv` had no writer script; `05_evaluation/make_paired_families.py` was reconstructed after the fact (Dec 4) and reproduces the published file byte for byte from `final_paired.tsv`. Some result files still have no writer script in the project: `strong_nominations_annotated.tsv`, `calibration_strong_rule.tsv`, `zs_chrombpnet_logcounts.npz`, and the zero-shot variant lists `windows231.tsv` / `borzoi_variants.tsv`.
 
 ## Notes
 
 - **AlphaGenome is used for evaluation only** (licence). Its scores are a comparison row. They are never a training input, label or teacher. Only Borzoi and ChromBPNet outputs were used as model inputs.
-- **Not included:** data, model weights (`.pt`), feature files (`.npz`), result tables (`.tsv`), logs, the virtual environment and caches.
+- **Not included:** data, model weights (`.pt`), feature files (`.npz`), result tables (`.tsv`) except the compact tables in `results_summary/`, logs, the virtual environment and caches.
   - MPRA data: T cells from the Ho et al. 2025 GitHub repo (`BenaroyaResearch/primary_T_MPRA`) and the Mouri et al. 2022 supplement. B cells from GEO GSE254502 and the Fu et al. 2024 supplement (PMC10943488).
   - Pretraining data: ENCODE lentiMPRA (ENCFF631LHA, ENCFF774DYO, ENCFF971UBA), Calderon 2019 immune ATAC (GEO GSE118189), the UCSC hg38 genome and liftOver chain, and MPRAVarDB (milestone only).
   - External model weights (public): Borzoi `johahi/borzoi-replicate-0`; ChromBPNet GM12878 ENCODE ENCSR389HIH / ENCFF142IOR and CD4⁺ T Zenodo 19898941; MPRALegNet Zenodo 10558183; AlphaGenome via its API only.
