@@ -12,7 +12,7 @@ Each variant has two alleles (ref and alt). Each allele is a short DNA sequence 
 - Every file is a byte-for-byte copy of the original (`cp -p`). The code has not been edited and no `sys.path` changes were added.
 - To run them, put them back into one flat folder. From a project root that has `data/` and `results/`:
   ```bash
-  mkdir -p code configs && find submission_code -name '*.py' -exec cp -p {} code/ \; && cp -p submission_code/08_cluster_and_aws_runners/laptop/run_v2_*.sh submission_code/08_cluster_and_aws_runners/laptop/run_cv_*.sh code/ && cp -p submission_code/03_model_training/configs/*.json configs/
+  mkdir -p code configs && find submission_code -name '*.py' -not -path '*/09_lockbox_package/*' -exec cp -p {} code/ \; && cp -p submission_code/08_cluster_and_aws_runners/laptop/run_v2_*.sh submission_code/08_cluster_and_aws_runners/laptop/run_cv_*.sh code/ && cp -p submission_code/03_model_training/configs/*.json configs/
   ```
   No two `.py` files share a name, so nothing is overwritten inside `code/`. In the original layout, `run_stage2_queue.sh` sat at the project root, `jobs_v2.txt` in `results/search/`, and the other job lists in the folders named in `08_cluster_and_aws_runners/README.md`. Run every command from the project root. The scripts use relative paths such as `data/processed/...`, `results/...` and `code/...`.
 - Where each copied file came from: anything in `01`–`06` and `99`, unless noted otherwise, came from `code/`. `fetch.sh` came from `data/raw_atac/`. `emb_merge.py` came from `results/zs_borzoi/aws_scripts/` (on AWS it sat in `code/`). `make_figures.py` came from `final_report/`. The configs came from `configs/`. The runner sources are listed in `08_cluster_and_aws_runners/README.md`.
@@ -28,7 +28,8 @@ Each variant has two alleles (ref and alt). Each allele is a short DNA sequence 
 | `05_evaluation/` | 7 | Metrics, pooled CV bootstrap, paired tests, the noise ceiling, lockbox scoring and the one-time lockbox evaluation, the final tables |
 | `06_gwas_nominations/` | 1 | The GWAS nomination pipeline |
 | `07_report_figures/` | 1 | Both report figures |
-| `08_cluster_and_aws_runners/` | 32 | Shell launchers and job lists (laptop, AWS, final 20,000-resample tables) |
+| `08_cluster_and_aws_runners/` | 33 | Shell launchers and job lists (laptop, AWS, final 20,000-resample tables) |
+| `09_lockbox_package/` | 5 | The lockbox scoring/evaluation code as shared on Dec 1 (earlier versions of the `03`/`05` scripts; no labels) |
 | `99_exploratory_and_superseded/` | 12 + 8 configs | Milestone-only, superseded, unclear or never-run scripts, kept for completeness |
 | `requirements.txt` | 1 | Pinned Python packages (copied from the project root) |
 
