@@ -4,6 +4,8 @@
   python code/eval_cv.py single_T_scratch_cnn  # one experiment
   python code/eval_cv.py --n_boot 20000 --out results/cv_final single_T_scratch_cnn ...  # final tables
   python code/eval_cv.py --out results/cv_lenti single_T_lenti_cnn ...  # -> results/cv_lenti_{summary,per_fold}.tsv
+  python code/eval_cv.py --seeds 0 1 2 ...     # require exactly these seeds (use for trained models)
+  python code/eval_cv.py --skip_incomplete ... # leave incomplete experiments out instead of failing
 
 Reads results/cnn/<exp>_cv<k>_seed<s>_<study>.tsv, joins with data/processed/variants.tsv,
 and for each (exp, study) reports
@@ -73,28 +75,46 @@ def boot(d, seeds, seed=0):
     return out
 
 
-def check_complete(pred, folds_path="data/processed/cv_folds.tsv"):
-    """Fail loudly on incomplete CV runs (added 2026-12-04 after review; complete runs are unaffected).
-    For every (exp, study): folds 0-4 all present, every seed has every fold, no duplicate variant
-    within a (fold, seed) file, and each fold's variants equal that fold's variants in cv_folds.tsv."""
+def check_complete(pred, seeds=None, folds_path="data/processed/cv_folds.tsv"):
+    """Problems per (exp, study): every seed (exactly `seeds`, if given) must have every CV fold of
+    cv_folds.tsv, and each fold file exactly that study's fold-k variants, without duplicates.
+    Returns {(exp, study): [problem, ...]} for incomplete groups only (added 2026-12-04 after review)."""
     cvf = pd.read_csv(folds_path, sep="\t")
-    want = {(st, k): set(g.variant) for (st, k), g in cvf[cvf.fold >= 0].groupby(["study", "fold"])}
-    bad = []
+    cvf = cvf[cvf.fold >= 0]
+    folds = sorted(cvf.fold.unique())
+    want = {(st, k): set(g.variant) for (st, k), g in cvf.groupby(["study", "fold"])}
+    def ids(x):
+        x = sorted(x)
+        return ", ".join(x[:5]) + (f" ... ({len(x)})" if len(x) > 5 else "")
+    bad = {}
     for (exp, study), d in pred.groupby(["exp", "study"]):
-        if set(d.fold) != set(range(5)):
-            bad.append(f"{exp} {study}: folds {sorted(d.fold.unique())}, expected 0-4")
-            continue
-        for s, ds in d.groupby("seed"):
-            if set(ds.fold) != set(range(5)):
-                bad.append(f"{exp} {study} seed {s}: folds {sorted(ds.fold.unique())}")
-            for k, g in ds.groupby("fold"):
-                if g.variant.duplicated().any():
-                    bad.append(f"{exp} {study} seed {s} fold {k}: duplicate variants")
-                if set(g.variant) != want[(study, k)]:
-                    bad.append(f"{exp} {study} seed {s} fold {k}: {len(set(g.variant))} variants, "
-                               f"expected {len(want[(study, k)])} from {folds_path}")
-    if bad:
-        sys.exit("incomplete CV predictions:\n  " + "\n  ".join(bad[:20]))
+        prob = []
+        have = sorted(d.seed.unique())
+        if seeds is not None:
+            if set(seeds) - set(have):
+                prob.append(f"seeds missing: {sorted(set(seeds) - set(have))}")
+            if set(have) - set(seeds):
+                prob.append(f"unexpected seeds: {sorted(set(have) - set(seeds))}")
+        for s in have:
+            ds = d[d.seed == s]
+            for k in folds:
+                g = ds[ds.fold == k]
+                if not len(g):
+                    prob.append(f"seed {s} fold {k}: file missing")
+                    continue
+                dup = set(g.variant[g.variant.duplicated()])
+                miss, extra = want[(study, k)] - set(g.variant), set(g.variant) - want[(study, k)]
+                if dup:
+                    prob.append(f"seed {s} fold {k}: duplicated {ids(dup)}")
+                if miss:
+                    prob.append(f"seed {s} fold {k}: missing {ids(miss)}")
+                if extra:
+                    prob.append(f"seed {s} fold {k}: extra {ids(extra)}")
+            for k in sorted(set(ds.fold) - set(folds)):
+                prob.append(f"seed {s}: unexpected fold {k}")
+        if prob:
+            bad[(exp, study)] = prob
+    return bad
 
 
 def main():
@@ -109,6 +129,16 @@ def main():
         global N_BOOT
         N_BOOT = int(argv[i + 1])
         argv = argv[:i] + argv[i + 2:]
+    seeds = None
+    if "--seeds" in argv:                     # trained models: --seeds 0 1 2
+        i = argv.index("--seeds")
+        j = i + 1
+        while j < len(argv) and argv[j].isdigit():
+            j += 1
+        seeds = [int(x) for x in argv[i + 1:j]]
+        argv = argv[:i] + argv[j:]
+    skip = "--skip_incomplete" in argv       # leave incomplete experiments out instead of failing
+    argv = [x for x in argv if x != "--skip_incomplete"]
     want = set(argv)
     files = [(f, PAT.match(f).groupdict()) for f in glob.glob("results/cnn/*_cv*_seed*_*.tsv")
              if PAT.match(f)]
@@ -122,7 +152,19 @@ def main():
     pred = pd.concat([pd.read_csv(f, sep="\t").assign(exp=m["exp"], fold=int(m["fold"]),
                                                      seed=int(m["seed"])) for f, m in files])
     pred = pred.merge(var, on=["study", "variant"], how="left", validate="many_to_one")
-    check_complete(pred)
+    bad = check_complete(pred, seeds)
+    if bad:
+        for (exp, study), prob in sorted(bad.items()):
+            for q in prob:
+                print(f"incomplete: {exp} {study}: {q}", file=sys.stderr)
+        if not skip:
+            sys.exit(f"{len(bad)} incomplete (exp, study) group(s); nothing written "
+                     "(pass --skip_incomplete to leave them out)")
+        keep = ~pd.Series(list(zip(pred.exp, pred.study)), index=pred.index).isin(list(bad))
+        pred = pred[keep.to_numpy()]
+        print(f"left out: {', '.join(f'{e} {s}' for e, s in sorted(bad))}", file=sys.stderr)
+        if pred.empty:
+            sys.exit("no complete experiments left; nothing written")
 
     summary, per_fold = [], []
     for (exp, study), d in pred.groupby(["exp", "study"]):
